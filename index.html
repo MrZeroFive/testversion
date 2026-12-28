@@ -2275,6 +2275,10 @@ html[data-theme="ocean"] .oc-layer{display:block}
 #fr-pv .bar{display:flex; gap:10px}
 #fr-pv .bar button{padding:12px 24px; font-weight:800; border-radius:999px; border:0; font-size:.85rem; font-family:inherit; cursor:pointer; background:#fff; color:#14202b}
 #fr-pv .bar .go{background:linear-gradient(135deg,#ff8a2a,#f26a1b); color:#fff}
+/* fee receipt: WhatsApp | SMS | Picture in one row */
+.fr-sendrow{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px}
+.fr-sendrow .btn{padding:13px 4px; font-size:14px; white-space:nowrap; display:flex; align-items:center; justify-content:center; gap:6px; min-width:0}
+.btn-picture{background:linear-gradient(135deg,#8e24aa,#5e35b1); color:#fff; border:0; box-shadow:0 10px 20px rgba(94,53,177,.28)}
 /* Print / Save-as-PDF is always on a white page, whatever theme is active */
 @media print{
   html[data-theme],html[data-theme] body{background:#fff !important; color:#000}
@@ -4716,8 +4720,11 @@ html[data-theme="ocean"] .oc-layer{display:block}
       <div class="field"><span class="lbl">Guardian WhatsApp number</span><input id="fr-guardianPhone" type="text" inputmode="text" autocomplete="off" placeholder="03xx-xxxxxxx"></div>
 
       <div style="display:flex; flex-direction:column; gap:10px; margin-top:18px;">
-        <button class="btn btn-wa" id="fr-btnWhatsapp">WhatsApp</button>
-        <button class="btn btn-primary" id="fr-btnSms">SMS</button>
+        <div class="fr-sendrow">
+          <button class="btn btn-wa" id="fr-btnWhatsapp">WhatsApp</button>
+          <button class="btn btn-primary" id="fr-btnSms">SMS</button>
+          <button class="btn btn-picture" id="fr-btnPrint"><svg class="ico" aria-hidden="true"><use href="#i-filetext"/></svg> Picture</button>
+        </div>
         <button class="btn btn-soft" id="fr-btnReset" type="button"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg> Clear / Reset</button>
       </div>
       <div class="hint">WhatsApp opens with the receipt pre-filled — you just hit send. No internet? Use SMS — it sends over the SIM card's normal signal.</div>
@@ -4775,8 +4782,7 @@ html[data-theme="ocean"] .oc-layer{display:block}
     </div>
 
     <div class="no-print" style="display:flex; flex-direction:column; gap:10px; margin-top:-4px;">
-      <div class="actions-row">
-        <button class="btn btn-primary" id="fr-btnPrint"><svg class="ico" aria-hidden="true"><use href="#i-filetext"/></svg> Receipt picture</button>
+      <div class="actions-row" style="grid-template-columns:1fr">
         <button class="btn btn-soft" id="fr-btnCopy"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg> Copy message</button>
       </div>
     </div>
@@ -5786,8 +5792,6 @@ buildGlitchTitle("hwdiaryTitle","HOMEWORK DIARY");
     else if (labels.length === 1) phrase = labels[0];
     else phrase = labels.slice(0, -1).join("، ") + " اور " + labels[labels.length - 1];
     var msg = "السلام علیکم" + "\n" + "آپ کے بچے کی " + phrase + " جمع ہو گئی ہے۔ شکریہ!!";
-    var rnum = ($("fr-receiptNo").value || "").trim();
-    if (rnum) msg += "\nرسید نمبر: " + rnum;
     if (hasArrears) msg += "\nآپ کے بقایا جات (Arrears) ابھی باقی ہیں، براہ کرم انہیں جلد از جلد جمع کروائیں۔ کسی بھی مسئلے کی صورت میں اسکول انتظامیہ سے رابطہ کریں۔";
     return msg;
   }
@@ -5849,7 +5853,8 @@ buildGlitchTitle("hwdiaryTitle","HOMEWORK DIARY");
 
   /* ---------- Receipt as a picture (instead of printing), ready to share ---------- */
   var RC_FONT = "Inter, Outfit, 'Segoe UI', Arial, sans-serif", RC_UR = "'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif";
-  var rcLast = null;
+  var rcLast = null, rcLogo = null;
+  (function(){ var im = new Image(); im.onload = function(){ rcLogo = im; }; im.src = "./icons/icon-192.png"; })();
   function rcRR(c, x, y, w, h, r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
   function rcFit(c, t, maxW){
     t = String(t == null ? "" : t);
@@ -5872,7 +5877,7 @@ buildGlitchTitle("hwdiaryTitle","HOMEWORK DIARY");
   }
   function rcDraw(){
     var feeState = getFeeState(), totals = calcTotals(feeState);
-    var W = 720, S = 2, L = 56, R = 664, rows = [];
+    var W = 720, S = 2, L = 58, R = 662, CX = 24, CW = 672, rows = [];
     FEE_TYPES.forEach(function(f){
       if(feeState[f.id].checked){
         var suffix = (f.id === "monthly" && $("fr-period").value) ? " \u2014 " + $("fr-period").value : "";
@@ -5881,71 +5886,112 @@ buildGlitchTitle("hwdiaryTitle","HOMEWORK DIARY");
     });
     if(!rows.length) rows.push(["No fee type selected", ""]);
     var msg = $("fr-message").value || "";
+    var rn = ($("fr-receiptNo").value || "").trim();
     var tmp = document.createElement("canvas").getContext("2d");
     tmp.font = "400 22px " + RC_UR;
-    var msgLines = rcWrap(tmp, msg, R - L);
-    var H = 330 + rows.length * 40 + 12 + 64 + (totals.arrears > 0 ? 58 : 0) + (msgLines.length ? 28 + msgLines.length * 46 : 0) + 56;
+    var msgLines = rcWrap(tmp, msg, R - L - 36);
+
+    function paint(c, H){
+      c.textBaseline = "alphabetic"; c.textAlign = "left";
+      var bg = c.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#dff2ea"); bg.addColorStop(1, "#f1f9f5");
+      c.fillStyle = bg; c.fillRect(0, 0, W, H);
+      /* card */
+      c.save(); c.shadowColor = "rgba(7,102,83,.22)"; c.shadowBlur = 28; c.shadowOffsetY = 10;
+      rcRR(c, CX, 24, CW, H - 48, 30); c.fillStyle = "#fff"; c.fill(); c.restore();
+      c.save(); rcRR(c, CX, 24, CW, H - 48, 30); c.clip();
+
+      /* header band */
+      var hg = c.createLinearGradient(CX, 24, CX + CW, 190); hg.addColorStop(0, "#055e49"); hg.addColorStop(1, "#14b087");
+      c.fillStyle = hg; c.fillRect(CX, 24, CW, 168);
+      c.fillStyle = "rgba(255,255,255,.07)"; c.beginPath(); c.arc(CX + CW - 30, 40, 110, 0, 7); c.fill();
+      c.beginPath(); c.arc(CX + 70, 200, 80, 0, 7); c.fill();
+      /* logo */
+      c.fillStyle = "#fff"; c.beginPath(); c.arc(L + 36, 104, 40, 0, 7); c.fill();
+      if(rcLogo){ c.save(); c.beginPath(); c.arc(L + 36, 104, 35, 0, 7); c.clip(); c.drawImage(rcLogo, L + 1, 69, 70, 70); c.restore(); }
+      else { c.fillStyle = "#076653"; c.font = "800 34px " + RC_FONT; c.textAlign = "center"; c.fillText("P", L + 36, 116); c.textAlign = "left"; }
+      c.fillStyle = "#fff"; c.font = "800 27px " + RC_FONT; c.fillText("PPHS BALAMBAT", L + 92, 98);
+      c.fillStyle = "rgba(255,255,255,.82)"; c.font = "700 13px " + RC_FONT; c.fillText("FEE PAYMENT RECEIPT", L + 92, 124);
+      /* receipt number badge */
+      rcRR(c, R - 168, 58, 168, 78, 18); c.fillStyle = "rgba(255,255,255,.16)"; c.fill();
+      c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 1.5; c.stroke();
+      c.textAlign = "center"; c.fillStyle = "rgba(255,255,255,.85)"; c.font = "700 11px " + RC_FONT; c.fillText("RECEIPT NO.", R - 84, 82);
+      c.fillStyle = "#fff"; c.font = "800 28px " + RC_FONT; c.fillText(rcFit(c, rn || "\u2014", 150), R - 84, 118);
+      c.textAlign = "left";
+      /* decorative wave under the header */
+      c.fillStyle = "#fff"; c.beginPath(); c.moveTo(CX, 176); c.bezierCurveTo(CX + 200, 150, CX + 420, 206, CX + CW, 170); c.lineTo(CX + CW, 200); c.lineTo(CX, 200); c.closePath(); c.fill();
+
+      /* student */
+      var y = 232;
+      c.fillStyle = "#5a7a6c"; c.font = "700 11px " + RC_FONT; c.fillText("STUDENT", L, y);
+      c.fillStyle = "#0c2b22"; c.font = "800 27px " + RC_FONT; c.fillText(rcFit(c, $("fr-studentName").value.trim() || "\u2014", R - L), L, y + 34);
+      /* class + date */
+      y += 58;
+      function box(label, value, x, w){
+        rcRR(c, x, y, w, 64, 16); c.fillStyle = "#f1f8f5"; c.fill();
+        c.fillStyle = "#5a7a6c"; c.font = "700 11px " + RC_FONT; c.fillText(label, x + 18, y + 24);
+        c.fillStyle = "#0c2b22"; c.font = "700 20px " + RC_FONT; c.fillText(rcFit(c, value || "\u2014", w - 36), x + 18, y + 49);
+      }
+      box("CLASS", $("fr-studentClass").value.trim(), L, 292);
+      box("DATE", formatDate($("fr-date").value), L + 312, 292);
+      y += 64 + 38;
+
+      /* fee breakdown */
+      c.fillStyle = "#076653"; c.font = "800 12px " + RC_FONT; c.fillText("FEE BREAKDOWN", L, y);
+      c.fillStyle = "rgba(7,102,83,.18)"; c.fillRect(L + 124, y - 4, R - L - 124, 1.5);
+      y += 16;
+      rows.forEach(function(r, i){
+        if(i % 2 === 0){ rcRR(c, L - 10, y, R - L + 20, 46, 12); c.fillStyle = "#f4faf7"; c.fill(); }
+        c.fillStyle = "#0fa57f"; c.beginPath(); c.arc(L + 6, y + 23, 4, 0, 7); c.fill();
+        c.fillStyle = "#0c2b22"; c.font = "600 17px " + RC_FONT; c.fillText(rcFit(c, r[0], 420), L + 22, y + 29);
+        c.textAlign = "right"; c.font = "800 18px " + RC_FONT; c.fillText(r[1], R, y + 29); c.textAlign = "left";
+        y += 46;
+      });
+      y += 16;
+      /* total */
+      var tg = c.createLinearGradient(L, y, R, y + 84); tg.addColorStop(0, "#066650"); tg.addColorStop(1, "#13b088");
+      c.save(); c.shadowColor = "rgba(7,102,83,.35)"; c.shadowBlur = 16; c.shadowOffsetY = 6;
+      rcRR(c, L - 10, y, R - L + 20, 84, 22); c.fillStyle = tg; c.fill(); c.restore();
+      c.fillStyle = "rgba(255,255,255,.85)"; c.font = "700 12px " + RC_FONT; c.fillText("TOTAL RECEIVED", L + 14, y + 33);
+      rcRR(c, L + 14, y + 44, 66, 24, 12); c.fillStyle = "rgba(255,255,255,.22)"; c.fill();
+      c.fillStyle = "#fff"; c.font = "800 12px " + RC_FONT; c.fillText("\u2713 PAID", L + 26, y + 61);
+      c.textAlign = "right"; c.font = "800 38px " + RC_FONT; c.fillText("Rs. " + totals.grand, R - 6, y + 56); c.textAlign = "left";
+      y += 84;
+      /* arrears */
+      if(totals.arrears > 0){
+        y += 12;
+        rcRR(c, L - 10, y, R - L + 20, 54, 16); c.fillStyle = "#fff3e3"; c.fill();
+        c.strokeStyle = "#f6cf9b"; c.lineWidth = 1.5; c.stroke();
+        c.fillStyle = "#b45309"; c.font = "800 15px " + RC_FONT; c.fillText("Arrears (\u0628\u0642\u0627\u06CC\u0627 \u062C\u0627\u062A)", L + 8, y + 33);
+        c.textAlign = "right"; c.font = "800 22px " + RC_FONT; c.fillText("Rs. " + totals.arrears, R - 2, y + 35); c.textAlign = "left";
+        y += 54;
+      }
+      /* Urdu message */
+      if(msgLines.length){
+        y += 20;
+        var mh = 26 + msgLines.length * 46;
+        rcRR(c, L - 10, y, R - L + 20, mh, 20); c.fillStyle = "#eef8f3"; c.fill();
+        c.fillStyle = "#0c2b22"; c.font = "400 22px " + RC_UR; c.textAlign = "right";
+        try{ c.direction = "rtl"; }catch(e){}
+        msgLines.forEach(function(l, i){ c.fillText(l, R - 8, y + 18 + 32 + i * 46 - 6); });
+        try{ c.direction = "ltr"; }catch(e){}
+        c.textAlign = "left";
+        y += mh;
+      }
+      /* footer */
+      y += 26;
+      c.setLineDash([6, 6]); c.strokeStyle = "rgba(28,37,54,.2)"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(L, y); c.lineTo(R, y); c.stroke(); c.setLineDash([]);
+      c.textAlign = "center"; c.fillStyle = "#5a7a6c"; c.font = "600 13px " + RC_FONT; c.fillText("Thank you  \u2022  PPHS BALAMBAT", W / 2, y + 28);
+      c.textAlign = "left";
+      var endY = y + 48;
+      var fg = c.createLinearGradient(CX, 0, CX + CW, 0); fg.addColorStop(0, "#055e49"); fg.addColorStop(1, "#14b087");
+      c.fillStyle = fg; c.fillRect(CX, endY, CW, 16);
+      c.restore();
+      return endY + 16 + 24;
+    }
+    var H = paint(document.createElement("canvas").getContext("2d"), 3000);
     var cv = document.createElement("canvas"); cv.width = W * S; cv.height = H * S;
     var c = cv.getContext("2d"); c.scale(S, S);
-    var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#e3f3ec"); g.addColorStop(1, "#f4faf7");
-    c.fillStyle = g; c.fillRect(0, 0, W, H);
-    rcRR(c, 20, 20, W - 40, H - 40, 26); c.fillStyle = "#fff"; c.fill(); c.strokeStyle = "#cfe5db"; c.lineWidth = 2; c.stroke();
-    c.save(); rcRR(c, 20, 20, W - 40, H - 40, 26); c.clip();
-    c.translate(W / 2, H * 0.42); c.rotate(-18 * Math.PI / 180); c.globalAlpha = 0.05; c.fillStyle = "#076653";
-    c.font = "800 120px " + RC_FONT; c.textAlign = "center"; c.fillText("PPS", 0, 0); c.restore();
-    c.textAlign = "left"; c.textBaseline = "alphabetic";
-
-    /* header */
-    c.fillStyle = "#0c2b22"; c.font = "800 38px " + RC_FONT; c.fillText("PPS", L, 80);
-    c.fillStyle = "#4f6a5d"; c.font = "600 15px " + RC_FONT; c.fillText("Fee Payment Receipt", L, 104);
-    c.textAlign = "right"; c.fillStyle = "#4f6a5d"; c.font = "700 12px " + RC_FONT; c.fillText("RECEIPT NO.", R, 62);
-    var rn = ($("fr-receiptNo").value || "").trim();
-    c.fillStyle = "#076653"; c.font = "800 26px " + RC_FONT; c.fillText(rcFit(c, rn || "\u2014", 260), R, 96);
-    c.textAlign = "left";
-    c.setLineDash([7, 6]); c.strokeStyle = "rgba(28,37,54,.22)"; c.lineWidth = 1.5;
-    c.beginPath(); c.moveTo(L, 128); c.lineTo(R, 128); c.stroke(); c.setLineDash([]);
-
-    /* student / class / date */
-    function field(label, value, x, y, maxW){
-      c.fillStyle = "#4f6a5d"; c.font = "700 12px " + RC_FONT; c.fillText(label, x, y);
-      c.fillStyle = "#0c2b22"; c.font = "700 20px " + RC_FONT; c.fillText(rcFit(c, value || "\u2014", maxW), x, y + 26);
-    }
-    c.font = "700 20px " + RC_FONT;
-    field("STUDENT", $("fr-studentName").value.trim(), L, 164, 330);
-    field("CLASS", $("fr-studentClass").value.trim(), 400, 164, R - 400);
-    field("DATE", formatDate($("fr-date").value), L, 226, 330);
-
-    /* fees */
-    var y = 296;
-    c.fillStyle = "#4f6a5d"; c.font = "700 12px " + RC_FONT; c.fillText("FEE BREAKDOWN", L, y);
-    y += 30;
-    rows.forEach(function(r){
-      c.fillStyle = "#0c2b22"; c.font = "500 18px " + RC_FONT; c.fillText(rcFit(c, r[0], 420), L, y);
-      c.textAlign = "right"; c.font = "800 18px " + RC_FONT; c.fillText(r[1], R, y); c.textAlign = "left";
-      c.fillStyle = "rgba(28,37,54,.12)"; c.fillRect(L, y + 14, R - L, 1);
-      y += 40;
-    });
-    y += 2;
-    rcRR(c, L, y, R - L, 64, 16); c.fillStyle = "#e4f4ed"; c.fill();
-    c.fillStyle = "#0c2b22"; c.font = "800 17px " + RC_FONT; c.fillText("Total received", L + 18, y + 39);
-    c.textAlign = "right"; c.fillStyle = "#076653"; c.font = "800 30px " + RC_FONT; c.fillText("Rs. " + totals.grand, R - 18, y + 43); c.textAlign = "left";
-    y += 64;
-    if(totals.arrears > 0){
-      y += 10;
-      rcRR(c, L, y, R - L, 48, 14); c.fillStyle = "#fff1e0"; c.fill();
-      c.fillStyle = "#b45309"; c.font = "800 15px " + RC_FONT; c.fillText("Arrears (\u0628\u0642\u0627\u06CC\u0627 \u062C\u0627\u062A)", L + 18, y + 30);
-      c.textAlign = "right"; c.font = "800 20px " + RC_FONT; c.fillText("Rs. " + totals.arrears, R - 18, y + 31); c.textAlign = "left";
-      y += 48;
-    }
-    /* Urdu message */
-    if(msgLines.length){
-      y += 28;
-      c.fillStyle = "#0c2b22"; c.font = "400 22px " + RC_UR; c.textAlign = "right";
-      try{ c.direction = "rtl"; }catch(e){}
-      msgLines.forEach(function(l, i){ c.fillText(l, R, y + 26 + i * 46); });
-      try{ c.direction = "ltr"; }catch(e){}
-      c.textAlign = "left";
-    }
+    paint(c, H);
     return cv;
   }
   function rcShowPreview(){
@@ -5999,7 +6045,6 @@ buildGlitchTitle("hwdiaryTitle","HOMEWORK DIARY");
     var lines = [
       "*PPS FEE RECEIPT*",
       "*Date:* " + formatDate($("fr-date").value),
-      "*Receipt No:* " + ($("fr-receiptNo").value || "—"),
       "*Student:* " + ($("fr-studentName").value || "—"),
       "*Class:* " + ($("fr-studentClass").value || "—")
     ];
@@ -6166,7 +6211,6 @@ buildGlitchTitle("hwdiaryTitle","HOMEWORK DIARY");
     $(id).addEventListener("input", render);
   });
   $("fr-arrears").addEventListener("input", function () { updateMessageIfAuto(); render(); });
-  $("fr-receiptNo").addEventListener("input", function () { updateMessageIfAuto(); render(); });
   $("fr-message").addEventListener("input", render);
   FEE_TYPES.forEach(function (f) {
     $("fr-chk-" + f.id).addEventListener("change", function () { updateMessageIfAuto(); render(); });
