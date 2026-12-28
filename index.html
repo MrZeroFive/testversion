@@ -2242,6 +2242,32 @@ html[data-theme="ocean"] .oc-layer{display:block}
 .hw-flag.on{background:linear-gradient(135deg,#ff8a2a,#f26a1b); color:#fff}
 .att-chip em{font-style:normal; font-size:10.5px; font-weight:800; padding:2px 6px; border-radius:999px; background:rgba(255,255,255,.3)}
 
+/* homework check: smaller class details (2 rows), list-form students, tidy picker */
+#tab-homework .hw-compact{padding:11px 10px 12px}
+#tab-homework .hw-compact .hw-card-title{font-size:17px; margin:0 2px 8px}
+#tab-homework .hw-compact .hw-grid{grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px}
+#tab-homework .hw-compact .hw-lab{font-size:11.5px; margin:0 0 3px 3px}
+#tab-homework .hw-compact .hw-grid select,#tab-homework .hw-compact .hw-grid input[type="text"]{font-size:14px; padding-top:9px; padding-bottom:9px; min-height:0; border-radius:14px}
+#tab-homework .hw-compact .hw-sendcell{display:flex; align-items:flex-end}
+#tab-homework .hw-compact .hw-sendbar{margin:0; width:100%}
+#tab-homework .hw-compact .hw-send{width:100%; height:100%; min-height:40px; padding:0 10px; font-size:14px; border-radius:14px}
+.hw-tags{display:none}
+.hw-row.hw-fold{padding:8px 10px}
+.hw-row.hw-fold .hw-checks{display:none}
+.hw-row.hw-fold .hw-top{margin-bottom:0; cursor:pointer}
+.hw-row.hw-fold .hw-num{flex-basis:32px; width:32px; height:32px; border-radius:10px; font-size:14px}
+#tab-homework .hw-row.hw-fold .hw-name input.student-input{border:0 !important; background:transparent !important; box-shadow:none !important; padding:0 !important; min-height:0 !important; height:auto !important; font-size:15px; font-weight:800; pointer-events:none; text-overflow:ellipsis}
+.hw-row.hw-fold .hw-tags{display:block; font-size:11.5px; font-weight:700; color:#c53a28; margin-top:1px}
+.hw-row.hw-fold:not(.has-issue) .hw-tags{display:none}
+.hw-row.hw-fold .hw-remove{width:32px; height:32px; border-radius:10px}
+#hw-students{display:flex; flex-direction:column; gap:6px}
+#hw-chips{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; max-height:300px}
+#hw-chips .att-chip{width:100%; min-width:0; border-radius:14px; padding:7px 9px; justify-content:flex-start; text-align:left; gap:8px}
+#hw-chips .att-chip i{flex:none}
+#hw-chips .nm{display:flex; flex-direction:column; min-width:0; line-height:1.2}
+#hw-chips .nm b{font-size:13px; font-weight:800; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+#hw-chips .nm em{background:none; padding:0; font-size:10.5px; font-weight:700; opacity:.95; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+
 /* Print / Save-as-PDF is always on a white page, whatever theme is active */
 @media print{
   html[data-theme],html[data-theme] body{background:#fff !important; color:#000}
@@ -4838,7 +4864,7 @@ html[data-theme="ocean"] .oc-layer{display:block}
       </div>
     </header>
 
-    <section class="hw-card">
+    <section class="hw-card hw-compact">
       <h2 class="hw-card-title"><span class="hw-dot"></span>Class details</h2>
       <div class="hw-grid">
         <div id="hw-classField">
@@ -4889,18 +4915,21 @@ html[data-theme="ocean"] .oc-layer{display:block}
           <input type="text" id="hw-other" placeholder="Write subject name" autocomplete="off">
         </div>
 
-        <div class="hw-full">
+        <div>
           <label class="hw-lab" for="hw-teacher">Teacher</label>
           <input type="text" id="hw-teacher" placeholder="Teacher" autocomplete="name">
         </div>
 
-        <input type="hidden" id="hw-date">
-      </div>
-      <div class="hw-sendbar">
-        <div class="hw-sendbar-inner">
-          <div class="hw-tally"><b id="hw-tallyMain">0 students flagged</b><span id="hw-tallySub">0 students added</span></div>
-          <button class="hw-send" type="button" onclick="hwSend()"><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg> Send to Principal</button>
+        <div class="hw-sendcell">
+          <div class="hw-sendbar">
+            <div class="hw-sendbar-inner">
+              <div class="hw-tally"><b id="hw-tallyMain">0 students flagged</b><span id="hw-tallySub">0 students added</span></div>
+              <button class="hw-send" type="button" onclick="hwSend()"><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg> Send</button>
+            </div>
+          </div>
         </div>
+
+        <input type="hidden" id="hw-date">
       </div>
     </section>
 
@@ -6465,6 +6494,7 @@ showHome();
       subjSel = $("hw-subject"), otherWrap = $("hw-otherWrap"), otherInput = $("hw-other"),
       teacherInput = $("hw-teacher");
   var count = 0;
+  var FLAGS = [["homework","HW Not Done","HW"], ["diary","Diary","Diary"], ["incomplete","Incomplete N.Book","Inc"], ["classwork","Classwork","CW"], ["book","Book","Book"], ["notebook","Note Book","NB"]];
   try{ var _savedT = localStorage.getItem("pphs-hw-teacher"); if(_savedT && !teacherInput.value) teacherInput.value = _savedT; }catch(e){}
   teacherInput.addEventListener("input", function(){ try{ localStorage.setItem("pphs-hw-teacher", teacherInput.value.trim()); }catch(e){} });
 
@@ -6516,6 +6546,7 @@ showHome();
       c.classList.toggle("on", c.querySelector("input").checked);
     });
     var n = issueCount(row);
+    row.querySelector(".hw-tags").textContent = FLAGS.filter(function(f){ return row.querySelector("." + f[0]).checked; }).map(function(f){ return f[1]; }).join(", ");
     row.classList.toggle("has-issue", n > 0);
     row.querySelector(".hw-status").textContent = n > 0 ? n + (n === 1 ? " issue" : " issues") : "All good";
     refreshTally();
@@ -6541,7 +6572,7 @@ showHome();
     row.innerHTML =
       '<div class="hw-top">' +
         '<div class="hw-num">' + count + '</div>' +
-        '<div class="hw-name"><input type="text" class="student-input" placeholder="Student Name" autocomplete="off"></div>' +
+        '<div class="hw-name"><input type="text" class="student-input" placeholder="Student Name" autocomplete="off"><div class="hw-tags"></div></div>' +
         '<span class="hw-status">All good</span>' +
         '<button class="hw-remove" type="button" aria-label="Remove student">' + ico("x") + '</button>' +
       '</div>' +
@@ -6560,6 +6591,12 @@ showHome();
     row.querySelector(".hw-remove").addEventListener("click", function(){
       row.remove(); updateNumbers(); refreshTally();
     });
+    row.querySelector(".hw-top").addEventListener("click", function(e){
+      if(e.target.closest(".hw-remove")) return;
+      var folded = row.classList.contains("hw-fold");
+      if(!folded && e.target.closest(".student-input")) return;          /* typing a name */
+      if(folded || row.querySelector(".student-input").value.trim()) row.classList.toggle("hw-fold");
+    });
     row.querySelector(".student-input").addEventListener("input", refreshTally);
 
     list.insertBefore(row, list.firstChild);
@@ -6569,7 +6606,6 @@ showHome();
   }
 
   /* ---------- pick students from the class list (Google Sheet roster) ---------- */
-  var FLAGS = [["homework","HW Not Done","HW"], ["diary","Diary","Diary"], ["incomplete","Incomplete N.Book","Inc"], ["classwork","Classwork","CW"], ["book","Book","Book"], ["notebook","Note Book","NB"]];
   var pickFlag = "homework", pickList = [];
   var pickBox = $("hw-pick"), flagBox = $("hw-flags"), chips = $("hw-chips");
   function niceName(n){ return String(n).trim().toLowerCase().replace(/(^|\s)\S/g, function(m){ return m.toUpperCase(); }); }
@@ -6594,7 +6630,7 @@ showHome();
     chips.innerHTML = pickList.map(function(s, i){
       var n = niceName(s.name), row = rowFor(n.toLowerCase());
       var tags = row ? FLAGS.filter(function(f){ return row.querySelector("." + f[0]).checked; }).map(function(f){ return f[2]; }) : [];
-      return '<button type="button" class="att-chip' + (tags.length ? " abs" : "") + '" data-i="' + i + '"><i>' + escH(s.roll) + '</i>' + escH(n) + (tags.length ? '<em>' + escH(tags.join(" + ")) + '</em>' : '') + '</button>';
+      return '<button type="button" class="att-chip' + (tags.length ? " abs" : "") + '" data-i="' + i + '"><i>' + escH(s.roll) + '</i><span class="nm"><b>' + escH(n) + '</b>' + (tags.length ? '<em>' + escH(tags.join(" + ")) + '</em>' : '') + '</span></button>';
     }).join("");
   }
   if(flagBox) flagBox.addEventListener("click", function(e){
@@ -6612,6 +6648,7 @@ showHome();
       if(empty) row = empty; else { addStudent(false); row = list.firstChild; }
       row.querySelector(".student-input").value = n;
       row.dataset.picked = "1";
+      row.classList.add("hw-fold");
     }
     var cb = row.querySelector("." + pickFlag);
     cb.checked = !cb.checked;
